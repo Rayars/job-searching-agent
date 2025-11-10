@@ -1,0 +1,9 @@
+{
+  "$schema": "https://langgra.ph/schema.json",
+  "dependencies": ["."],
+  "graphs": {
+    "agent": "./src/agent/jobsearch.py:graph"
+  },
+  "env": "config.env",
+  "image_distro": "wolfi"
+}
