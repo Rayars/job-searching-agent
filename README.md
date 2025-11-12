@@ -9,7 +9,7 @@ This template demonstrates a simple application implemented using [LangGraph](ht
   <img src="./static/studio_ui.png" alt="Graph view in LangGraph studio UI" width="75%" />
 </div>
 
-The core logic defined in `src/agent/jobsearch.py`, showcases an single-step application that responds with a fixed string and the configuration provided.
+The core logic defined in `src/agent/job_search.py`, showcases an single-step application that responds with a fixed string and the configuration provided.
 
 You can extend this graph to orchestrate more complex agentic workflows that can be visualized and debugged in LangGraph Studio.
 
@@ -46,18 +46,25 @@ langgraph dev
 
 4. Assess LangChain Agent Chat UI to open frontend
 
+
+```bash
 4.1 Access this link: https://agentchat.vercel.app/
+
 4.2 Deployment URL = http://localhost:2024
-4.3 Assistant / Grpah ID = agent
+
+4.3 For better handling, there are 2 agents separated. You can either input 1 UUID to test
+    Assistant / Grpah ID = job_agent / cv_agent
+
 4.4 Continue to start testing frontend
+```
 
 For more information on getting started with LangGraph Server, [see here](https://langchain-ai.github.io/langgraph/tutorials/langgraph-platform/local-server/).
 
 ## How to customize
 
-1. **Define runtime context**: Modify the `Context` class in the `jobsearch.py` file to expose the arguments you want to configure per assistant. For example, in a chatbot application you may want to define a dynamic system prompt or LLM to use. For more information on runtime context in LangGraph, [see here](https://langchain-ai.github.io/langgraph/agents/context/?h=context#static-runtime-context).
+1. **Define runtime context**: Modify the `Context` class in the `job_search.py` and `cv_analysis.py` file to expose the arguments you want to configure per assistant. For example, in a chatbot application you may want to define a dynamic system prompt or LLM to use. For more information on runtime context in LangGraph, [see here](https://langchain-ai.github.io/langgraph/agents/context/?h=context#static-runtime-context).
 
-2. **Extend the graph**: The core logic of the application is defined in [jobsearch.py](./src/agent/jobsearch.py). You can modify this file to add new nodes, edges, or change the flow of information.
+2. **Extend the graph**: The core logic of the application is defined in [job_search.py and cv_analysis.py](./src/agent/job_search.py). You can modify this file to add new nodes, edges, or change the flow of information.
 
 ## Development
 
