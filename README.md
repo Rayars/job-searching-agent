@@ -21,6 +21,16 @@ You can extend this graph to orchestrate more complex agentic workflows that can
 cd path/to/your/app
 pip install -e . "langgraph-cli[inmem]"
 pip install -U langchain-xai
+pip install fastapi
+pip install pdf2docx
+
+Download and excute wkhtmltopdf in your local computer -- https://wkhtmltopdf.org/downloads.html
+
+After installed wkhtmltopdf, use below conmmand to verify
+wkhtmltopdf --version
+
+If cannot verify, please set the environment varialbe by below command
+$env:PATH += ";C:\Program Files\wkhtmltopdf\bin"
 ```
 
 2. (Optional) Customize the code and project as needed. Create a `.env` file if you need to use secrets.
@@ -42,6 +52,7 @@ LANGSMITH_API_KEY=lsv2...
 
 ```shell
 langgraph dev
+python file_server.py
 ```
 
 4. Assess LangChain Agent Chat UI to open frontend
