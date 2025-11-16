@@ -22,6 +22,8 @@ cd path/to/your/app
 pip install -e . "langgraph-cli[inmem]"
 pip install -U langchain-xai
 pip install fastapi
+pip install uvicorn
+pip install pdfkit
 pip install pdf2docx
 
 Download and excute wkhtmltopdf in your local computer -- https://wkhtmltopdf.org/downloads.html
