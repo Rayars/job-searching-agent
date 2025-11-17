@@ -1,0 +1,26 @@
+# Job Website Configuration for Hong Kong Market
+
+job_websites:
+  # ✅ Working - Primary source
+  linkedin:
+    name: "LinkedIn"
+    base_url: "https://www.linkedin.com"
+    search_url: "https://www.linkedin.com/jobs/search"
+    enabled: true
+    priority: 1
+    notes: "Working reliably, returns 20 jobs per search"
+  
+  JobSDB:
+    name: "JobSDB"
+    base_url: "https://hk.jobsdb.com/"
+    # search_url with keyword: "https://hk.jobsdb.com/{keyword}-jobs"
+    # with keyword and location: "https://hk.jobsdb.com/{keyword}-jobs/in-{location}"
+    enabled: true
+  
+  # ❌ Blocked - Anti-bot protection (HTTP 403)
+  indeed_hk:
+    name: "Indeed HK"
+    base_url: "https://hk.indeed.com"
+    search_url: "https://hk.indeed.com/jobs"
+    enabled: false
+    notes: "HTTP 403 Forbidden - requires Selenium/proxy solution"
