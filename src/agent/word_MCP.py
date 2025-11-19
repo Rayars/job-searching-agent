@@ -20,6 +20,7 @@ if str(_src_dir) not in sys.path:
 
 from prompts.word_mcp_prompt import get_word_system_prompt
 from langchain_mcp_adapters.client import MultiServerMCPClient
+from tools.pdf_tools import load_pdf, _load_pdf_internal
 
 # MCP 客户端配置
 client = MultiServerMCPClient(
@@ -40,7 +41,8 @@ class MessagesState(TypedDict):
 async def get_word_tools():
     """获取 Word MCP 工具"""
     tools = await client.get_tools()
-    return tools
+    # 加入 PDF 解析工具，使 agent 能理解使用者上傳的 PDF (如履歷)
+    return tools + [load_pdf]
 
 
 async def word_agent_node(state: MessagesState):
@@ -54,14 +56,55 @@ async def word_agent_node(state: MessagesState):
     model = ChatXAI(
         xai_api_key=os.getenv("XAI_API_KEY"),
         model="grok-4-fast-reasoning",
-        temperature=0
+        temperature=0,
+        search_parameters={
+            "mode": "auto",
+            "max_search_results": 20
+        },
     )
     
     # 获取 Word 工具
     word_tools = await get_word_tools()
     
-    # 绑定工具到模型
+    # 绑定工具到模型 (包含 PDF 理解工具)
     model_with_tools = model.bind_tools(word_tools)
+
+    # 如果 HumanMessage 包含檔案內容 (Agent Chat UI 格式)，嘗試抽取 PDF 文字
+    def _process_file_content(item: dict) -> str | None:
+        if item.get("type") != "file":
+            return None
+        if item.get("mimeType") == "application/pdf" and item.get("data"):
+            try:
+                return _load_pdf_internal(item.get("data"))
+            except Exception as e:
+                return f"Error processing PDF: {e}"
+        return None
+
+    def _extract_message_content(msgs):
+        parts = []
+        for m in msgs:
+            content = getattr(m, "content", "")
+            if isinstance(content, str):
+                parts.append(content)
+            elif isinstance(content, list):
+                for piece in content:
+                    if isinstance(piece, dict):
+                        if piece.get("type") == "text" and piece.get("text"):
+                            parts.append(piece.get("text"))
+                        elif piece.get("type") == "file":
+                            fc = _process_file_content(piece)
+                            if fc:
+                                parts.append(f"[PDF Content]\n{fc}")
+        return "\n".join(parts)
+
+    extracted = _extract_message_content(messages)
+    if messages and extracted:
+        last_raw = messages[-1].content if hasattr(messages[-1], "content") else ""
+        if extracted != last_raw:
+            # 用抽取後的文字取代最後一個 human 訊息內容
+            # 保留原訊息類型 (如果是 HumanMessage)
+            if isinstance(messages[-1], HumanMessage):
+                messages = messages[:-1] + [HumanMessage(content=extracted)]
     
     # 添加 system prompt
     system_prompt = get_word_system_prompt()

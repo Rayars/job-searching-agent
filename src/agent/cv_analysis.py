@@ -1,5 +1,4 @@
 import os
-import base64
 import re
 from datetime import datetime
 import pdfkit
@@ -31,36 +30,18 @@ if str(_src_dir) not in sys.path:
 from prompts.cv_analysis_prompt import get_system_message
 from langchain_core.tools import tool
 from langgraph.checkpoint.memory import MemorySaver  # 內存 checkpointer
-import fitz  # PyMuPDF for in-memory PDF handling
-from utils.pdf_to_docx import pdf_to_docx  # Import DOCX converter
+from tools.pdf_tools import load_pdf, _load_pdf_internal
+# from utils.pdf_to_docx import pdf_to_docx  # DOCX conversion disabled
 
-# 定義 PDF 載入函數（未裝飾的版本用於內部使用）
-def _load_pdf_internal(base64_data: str) -> str:
-    """載入 PDF 文件從 base64 編碼字串並返回其文字內容。"""
-    try:
-        pdf_bytes = base64.b64decode(base64_data)
-        doc = fitz.open(stream=pdf_bytes, filetype="pdf")
-        text = ""
-        for page in doc:
-            text += page.get_text() + "\n\n"
-        doc.close()
-        return text
-    except Exception as e:
-        raise ValueError(f"Error processing PDF: {str(e)}")
-
-# 定義工具
-@tool
-def load_pdf(base64_data: str) -> str:
-    """載入 PDF 文件從 base64 編碼字串並返回其文字內容。"""
-    return _load_pdf_internal(base64_data)
+# PDF loading centralized in tools/pdf_tools.py
 
 # 提取 HTML 代碼並保存到文件，同時轉換為 PDF
 def _extract_and_save_html_internal(response_text: str) -> tuple:
     """
     從回應中提取 HTML 代碼，保存到 document_output/yyyyMMddhhmmss.html，
-    轉換為 PDF 保存到 document_output/yyyyMMddhhmmss.pdf，
-    轉換為 DOCX 保存到 document_output/yyyyMMddhhmmss.docx，
-    並返回 (html_content, file_path, download_link, pdf_path, pdf_download_link, docx_path, docx_download_link, text_without_html) 
+    轉換為 PDF 保存到 document_output/yyyyMMddhhmmss.pdf。
+    （DOCX 轉換目前已停用）
+    返回 (html_content, file_path, download_link, pdf_path, pdf_download_link, docx_path, docx_download_link, text_without_html)
     或 (None, None, None, None, None, None, None, original_text) 如果沒有找到 HTML。
     """
     if not response_text:
@@ -131,24 +112,21 @@ def _extract_and_save_html_internal(response_text: str) -> tuple:
                 pdf_download_link = f"document_output/{pdf_file_name}"
                 print(f"[PDF Success] Created: {pdf_file_path} ({pdf_file_path.stat().st_size} bytes)")
                 
-                # 嘗試將 PDF 轉換為 DOCX
-                try:
-                    print(f"[DEBUG] Starting DOCX conversion from PDF...")
-                    with open(pdf_file_path, 'rb') as pdf_file:
-                        pdf_bytes = pdf_file.read()
-                    
-                    docx_bytes = pdf_to_docx(pdf_bytes)
-                    
-                    with open(docx_file_path, 'wb') as docx_file:
-                        docx_file.write(docx_bytes)
-                    
-                    docx_download_link = f"document_output/{docx_file_name}"
-                    print(f"[DOCX Success] Created: {docx_file_path} ({docx_file_path.stat().st_size} bytes)")
-                except Exception as docx_error:
-                    print(f"[DOCX Error] Exception type: {type(docx_error).__name__}")
-                    print(f"[DOCX Error] Message: {str(docx_error)}")
-                    import traceback
-                    traceback.print_exc()
+                # DOCX 轉換已停用：以下區塊被註解保留以供未來恢復
+                # try:
+                #     print(f"[DEBUG] Starting DOCX conversion from PDF...")
+                #     with open(pdf_file_path, 'rb') as pdf_file:
+                #         pdf_bytes = pdf_file.read()
+                #     docx_bytes = pdf_to_docx(pdf_bytes)
+                #     with open(docx_file_path, 'wb') as docx_file:
+                #         docx_file.write(docx_bytes)
+                #     docx_download_link = f"document_output/{docx_file_name}"
+                #     print(f"[DOCX Success] Created: {docx_file_path} ({docx_file_path.stat().st_size} bytes)")
+                # except Exception as docx_error:
+                #     print(f"[DOCX Error] Exception type: {type(docx_error).__name__}")
+                #     print(f"[DOCX Error] Message: {str(docx_error)}")
+                #     import traceback
+                #     traceback.print_exc()
             else:
                 print(f"[PDF Warning] File not created despite no error")
         except Exception as pdf_error:
@@ -170,7 +148,7 @@ def _extract_and_save_html_internal(response_text: str) -> tuple:
 def extract_and_save_html(response_text: str) -> str:
     """
     從 XAI 回應中提取 HTML 代碼，保存到 document_output/yyyyMMddhhmmss.html，
-    轉換為 PDF 和 DOCX 並返回下載鏈接。如果沒有找到 HTML，則返回空字符串。
+    轉換為 PDF 並返回下載鏈接。（DOCX 轉換已停用）如果沒有找到 HTML，則返回空字符串。
     """
     html_content, html_file_path, html_download_link, pdf_file_path, pdf_download_link, docx_file_path, docx_download_link, text_without_html = _extract_and_save_html_internal(response_text)
     if html_download_link:
@@ -303,10 +281,10 @@ def llm_call(state: MessagesState):
             pdf_url = f"http://localhost:8000/download/{pdf_download_link.split('/')[-1]}"
             edited_text = edited_text + f"\n\n[📄 PDF Document Download]\n{pdf_url}"
         
-        # 如果 DOCX 轉換成功，加入 DOCX 下載鏈接
-        if docx_download_link:
-            docx_url = f"http://localhost:8000/download/{docx_download_link.split('/')[-1]}"
-            edited_text = edited_text + f"\n\n[📋 DOCX Document Download]\n{docx_url}"
+        # DOCX 下載鏈接目前已停用
+        # if docx_download_link:
+        #     docx_url = f"http://localhost:8000/download/{docx_download_link.split('/')[-1]}"
+        #     edited_text = edited_text + f"\n\n[📋 DOCX Document Download]\n{docx_url}"
     else:
         edited_text = text_without_html
     

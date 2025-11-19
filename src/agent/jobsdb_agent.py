@@ -19,12 +19,49 @@ if str(_src_dir) not in sys.path:
     sys.path.insert(0, str(_src_dir))
 
 from tools.jobsdb_selenium_crawler import search_jobsdb_tool
+from tools.pdf_tools import load_pdf, _load_pdf_internal
 from langchain_core.tools import tool
 from langgraph.checkpoint.memory import MemorySaver
 
+def process_file_content(content_item: dict) -> str:
+    """Extract and process a single file content item from message content list."""
+    if content_item.get("type") != "file":
+        return None
+    mime_type = content_item.get("mimeType", "")
+    file_data = content_item.get("data", "")
+    if mime_type == "application/pdf" and file_data:
+        try:
+            return _load_pdf_internal(file_data)
+        except Exception as e:
+            return f"Error processing PDF: {str(e)}"
+    return None
+
+def extract_message_content(messages: list) -> str:
+    """Extract textual + PDF-derived content from a list of messages."""
+    content_parts = []
+    for msg in messages:
+        if isinstance(msg, HumanMessage):
+            msg_content = msg.content
+        else:
+            msg_content = msg.get("content", "") if isinstance(msg, dict) else getattr(msg, "content", "")
+        if isinstance(msg_content, str):
+            content_parts.append(msg_content)
+        elif isinstance(msg_content, list):
+            for content_item in msg_content:
+                if isinstance(content_item, dict):
+                    if content_item.get("type") == "text":
+                        text = content_item.get("text", "")
+                        if text:
+                            content_parts.append(text)
+                    elif content_item.get("type") == "file":
+                        file_content = process_file_content(content_item)
+                        if file_content:
+                            content_parts.append(f"[PDF Content]\n{file_content}")
+    return "\n".join(content_parts)
+
 # ==================== Tools Configuration ====================
 
-tools = [search_jobsdb_tool]
+tools = [search_jobsdb_tool, load_pdf]
 tools_by_name = {tool.name: tool for tool in tools}
 
 # ==================== LLM Configuration ====================
@@ -33,6 +70,10 @@ model = ChatXAI(
     xai_api_key=os.getenv("XAI_API_KEY"),
     model="grok-4-fast-reasoning",
     temperature=0.7,
+    search_parameters={
+        "mode": "auto",
+        "max_search_results": 20
+    },
 )
 model_with_tools = model.bind_tools(tools)
 
@@ -45,24 +86,20 @@ class MessagesState(TypedDict):
 # ==================== Graph Nodes ====================
 
 def llm_call(state: MessagesState):
-    """LLM call node with JobsDB tool support"""
-    
-    # Build enhanced system message for JobsDB
+    """LLM call node with JobsDB tool support and optional PDF resume ingestion."""
+
+    extracted_content = extract_message_content(state["messages"])
     system_message = SystemMessage(content="""You are a professional job search assistant for the Hong Kong market.
 
-You have access to a powerful Selenium-based web crawler tool `search_jobsdb_tool` that can search JobsDB.com.hk for job postings.
-
-Key Features of the Tool:
-- Uses Selenium to bypass anti-bot protection
-- Retrieves real-time job listings from JobsDB Hong Kong
-- Returns job title, company, location, salary, posting date, and job URL
-- Optimized for Hong Kong job market
+You have access to a Selenium-based web crawler tool `search_jobsdb_tool` for real-time JobsDB.com.hk postings.
+If the user provides a PDF (e.g., their CV), or any web content (e.g., personal web pages, job descriptions), integrate its content to tailor role suggestions and keyword extraction.
 
 How to Use:
 1. Extract keywords from the user's request (e.g., "Software Engineer", "Python Developer")
 2. Extract location if specified (e.g., "Hong Kong", "Central", "Kowloon")
 3. Call the search_jobsdb_tool with these parameters
-4. Analyze and summarize the results for the user
+4. Uses Selenium to bypass anti-bot protection
+5. Analyze and summarize the results for the user
 
 Example Queries:
 - "Find me Software Engineer jobs in Hong Kong"
@@ -72,15 +109,29 @@ Example Queries:
 Important Notes:
 - The tool may take 10-30 seconds to run as it uses Selenium to load web pages
 - If no results are found, suggest trying different or more general keywords
+- Suggest alternative keywords if results sparse.
 - Always provide useful analysis and insights about the job market based on results
+- Use resume text (if present) to infer seniority, skills, industries.
+- Call `search_jobsdb_tool` with concise keywords; avoid overly long queries.
+- Include analysis: match strength, missing skills, salary insights if available.                              
+- Retrieves real-time job listings from Hong Kong
+- Optimized for Hong Kong job market
+- Returns job title, company, location, salary, posting date, and job URL
+                                   
 """)
-    
-    messages_to_send = [system_message] + state["messages"]
-    
+
+    if state["messages"] and extracted_content:
+        last_msg_content = state["messages"][-1].content if hasattr(state["messages"][-1], 'content') else ""
+        if extracted_content != last_msg_content:
+            processed_message = HumanMessage(content=extracted_content)
+            messages_to_send = [system_message, processed_message]
+        else:
+            messages_to_send = [system_message] + state["messages"]
+    else:
+        messages_to_send = [system_message] + state["messages"]
+
     return {
-        "messages": [
-            model_with_tools.invoke(messages_to_send)
-        ],
+        "messages": [model_with_tools.invoke(messages_to_send)],
         "llm_calls": state.get("llm_calls", 0) + 1
     }
 

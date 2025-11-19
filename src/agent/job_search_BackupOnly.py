@@ -1,49 +1,22 @@
 import os
-import base64
-import json
 from typing_extensions import TypedDict, Annotated
 from langchain_core.messages import AnyMessage, SystemMessage, HumanMessage, ToolMessage
 import operator
 from langgraph.graph import StateGraph, START, END
 from langchain_xai import ChatXAI
+import sys
+from pathlib import Path
+# Ensure the repository `src/` folder is on sys.path so sibling packages (e.g. `prompts`)
+# can be imported when this module is executed directly.
+_src_dir = Path(__file__).resolve().parents[1]
+if str(_src_dir) not in sys.path:
+    sys.path.insert(0, str(_src_dir))
+from prompts.job_search_prompt import get_system_message
 from langchain_core.tools import tool
 from langgraph.checkpoint.memory import MemorySaver  # 內存 checkpointer
-import fitz  # PyMuPDF for in-memory PDF handling
+from tools.pdf_tools import load_pdf, _load_pdf_internal
 
-# 定義 PDF 載入函數（未裝飾的版本用於內部使用）
-def _load_pdf_internal(base64_data: str) -> str:
-    """載入 PDF 文件從 base64 編碼字串並返回其文字內容。"""
-    try:
-        pdf_bytes = base64.b64decode(base64_data)
-        doc = fitz.open(stream=pdf_bytes, filetype="pdf")
-        text = ""
-        for page in doc:
-            text += page.get_text() + "\n\n"
-        doc.close()
-        return text
-    except Exception as e:
-        raise ValueError(f"Error processing PDF: {str(e)}")
-
-# 定義工具
-@tool
-def add(a: int, b: int) -> int:
-    """加法工具。"""
-    return a + b
-
-@tool
-def multiply(a: int, b: int) -> int:
-    """乘法工具。"""
-    return a * b
-
-@tool
-def divide(a: int, b: int) -> float:
-    """除法工具。"""
-    return a / b
-
-@tool
-def load_pdf(base64_data: str) -> str:
-    """載入 PDF 文件從 base64 編碼字串並返回其文字內容。"""
-    return _load_pdf_internal(base64_data)
+# PDF loading centralized in tools/pdf_tools.py
 
 def process_file_content(content_item: dict) -> str:
     """從 Agent Chat UI 的檔案內容項目中提取和處理檔案。
@@ -99,17 +72,34 @@ def extract_message_content(messages: list) -> str:
     
     return "\n".join(content_parts)
 
-tools = [add, multiply, divide, load_pdf]
+tools = [load_pdf]
 tools_by_name = {tool.name: tool for tool in tools}
 
 # 初始化 xAI Grok 模型
 model = ChatXAI(
     xai_api_key=os.getenv("XAI_API_KEY"),
     model="grok-4-fast-reasoning",  # 或最新模型如 "grok-4-fast-reasoning"
-    temperature=0,
+    temperature=1,
+    # Restrict live web search to Hong Kong only (ISO alpha-2: "HK").
+    # This uses the Live Search `sources` parameter to limit web results
+    # to the country specified. If your SDK requires SearchParameters
+    # objects or helper constructors (e.g. `web_source(country=...)`),
+    # you can instead construct that and pass it here.
     search_parameters={
         "mode": "auto",
-        "max_search_results": 3
+        "max_search_results": 20,
+        "sources": [
+            {
+                "type": "web",
+                "country": "HK",
+                # Exclude these Hong Kong job portals from live web search
+                "excluded_websites": [
+                    "www.ctgoodjobs.hk",
+                    "hk.indeed.com",
+                    "hk.jobsdb.com"
+                ]
+            }
+        ]
     },
 )
 model_with_tools = model.bind_tools(tools)
@@ -124,10 +114,8 @@ def llm_call(state: MessagesState):
     # 提取消息內容（包括檔案內容）
     extracted_content = extract_message_content(state["messages"])
     
-    # 構建系統消息
-    system_message = SystemMessage(
-        content="你是一個有幫助的助手，負責對輸入進行數學運算、處理 PDF 文件或進行線上搜尋。使用工具來計算、載入 PDF（從 base64 資料）或搜尋。"
-    )
+    # 構建系統消息 (specialized for HK job search)
+    system_message = get_system_message()
     
     # 如果有提取的內容（特別是 PDF 內容），建立一個新的消息
     if state["messages"] and extracted_content:
