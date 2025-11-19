@@ -2,6 +2,8 @@
   "$schema": "https://langgra.ph/schema.json",
   "dependencies": ["."],
   "graphs": {
+    "jobsdb_agent": "./src/agent/jobsdb_agent.py:graph",
+    "word_agent": "./src/agent/word_MCP.py:graph",
     "job_agent": "./src/agent/job_search.py:graph",
     "cv_agent": "./src/agent/cv_analysis.py:graph"
   },

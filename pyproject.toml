@@ -9,7 +9,9 @@ readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"
 dependencies = [
-    "langgraph>=1.0.0",
+    "langchain-classic>=1.0.0",
+    "langchain-mcp-adapters>=0.1.13",
+    "langgraph[dev]>=1.0.0",
     "python-dotenv>=1.0.1",
 ]
 
