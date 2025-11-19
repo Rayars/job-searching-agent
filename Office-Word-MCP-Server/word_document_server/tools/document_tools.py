@@ -213,3 +213,81 @@ async def merge_documents(target_filename: str, source_filenames: List[str], add
 async def get_document_xml_tool(filename: str) -> str:
     """Get the raw XML structure of a Word document."""
     return get_document_xml(filename)
+
+
+async def get_document_download_info(filename: str) -> str:
+    """Get download information for a Word document.
+    
+    Provides file path, size, and download URL for accessing the document.
+    
+    Args:
+        filename: Name of the document (with or without .docx extension)
+    
+    Returns:
+        JSON string containing file information and download URL
+    """
+    filename = ensure_docx_extension(filename)
+    
+    if not os.path.exists(filename):
+        # Try output directory
+        output_path = os.path.join('output', filename)
+        if os.path.exists(output_path):
+            filename = output_path
+        else:
+            return json.dumps({
+                "error": f"Document {filename} does not exist",
+                "success": False
+            })
+    
+    try:
+        # Get file information
+        file_abs_path = os.path.abspath(filename)
+        file_name_only = os.path.basename(filename)
+        file_size = os.path.getsize(filename)
+        file_size_kb = file_size / 1024
+        file_size_mb = file_size_kb / 1024
+        
+        # Get file modification time
+        import time
+        mod_time = os.path.getmtime(filename)
+        mod_time_str = time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(mod_time))
+        
+        # Get document properties
+        try:
+            doc = Document(filename)
+            doc_title = doc.core_properties.title or "Untitled"
+            doc_author = doc.core_properties.author or "Unknown"
+        except:
+            doc_title = "Unknown"
+            doc_author = "Unknown"
+        
+        # Get server configuration for download URL
+        mcp_host = os.getenv('MCP_HOST', '127.0.0.1')
+        mcp_port = os.getenv('PORT', os.getenv('MCP_PORT', '9000'))
+        
+        # Generate download URL
+        from urllib.parse import quote
+        encoded_filename = quote(file_name_only)
+        download_url = f"http://{mcp_host}:{mcp_port}/download/{encoded_filename}"
+        
+        result = {
+            "success": True,
+            "filename": file_name_only,
+            "absolute_path": file_abs_path,
+            "file_size_bytes": file_size,
+            "file_size_kb": round(file_size_kb, 2),
+            "file_size_mb": round(file_size_mb, 2),
+            "last_modified": mod_time_str,
+            "document_title": doc_title,
+            "document_author": doc_author,
+            "download_url": download_url,
+            "message": f"Document information retrieved for {file_name_only}"
+        }
+        
+        return json.dumps(result, indent=2)
+    except Exception as e:
+        return json.dumps({
+            "error": f"Failed to get download information: {str(e)}",
+            "success": False
+        })
+

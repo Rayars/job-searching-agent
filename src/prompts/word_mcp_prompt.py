@@ -9,6 +9,7 @@ get_document_outline(filename)
 list_available_documents(directory=".")
 copy_document(source_filename, destination_filename=None)
 convert_to_pdf(filename, output_filename=None)
+get_document_download_info(filename)
 
 Content Addition:
 add_heading(filename, text, level=1, font_name=None, font_size=None,
@@ -113,6 +114,7 @@ You can use the following tool categories to complete tasks:
 - list_available_documents: List available documents
 - copy_document: Copy documents
 - convert_to_pdf: Convert to PDF
+- get_document_download_info: Get file download information (returns absolute path, size, download URL, and metadata)
 
 ## Content Addition
 - add_heading: Add headings (supports fonts, styles, borders)

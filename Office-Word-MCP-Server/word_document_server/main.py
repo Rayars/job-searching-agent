@@ -6,6 +6,7 @@ Supports multiple transports: stdio, sse, and streamable-http using standalone F
 
 import os
 import sys
+from pathlib import Path
 from dotenv import load_dotenv
 
 # Load environment variables from .env file
@@ -14,6 +15,8 @@ load_dotenv()
 # Set required environment variable for FastMCP 2.8.1+
 os.environ.setdefault('FASTMCP_LOG_LEVEL', 'INFO')
 from fastmcp import FastMCP
+from fastapi import Response
+from fastapi.responses import FileResponse
 from word_document_server.tools import (
     document_tools,
     content_tools,
@@ -125,6 +128,21 @@ def register_tools():
     def get_document_xml(filename: str):
         """Get the raw XML structure of a Word document."""
         return document_tools.get_document_xml_tool(filename)
+    
+    @mcp.tool()
+    def get_document_download_info(filename: str):
+        """Get download information for a Word document.
+        
+        Returns the absolute file path, file size, and download URL.
+        The download URL can be used to download the file via HTTP.
+        
+        Args:
+            filename: Name of the document (with or without .docx extension)
+        
+        Returns:
+            JSON string containing file path, size, and download URL
+        """
+        return document_tools.get_document_download_info(filename)
     
     @mcp.tool()
     def insert_header_near_text(filename: str, target_text: str = None, header_title: str = None, position: str = 'after', header_style: str = 'Heading 1', target_paragraph_index: int = None):
@@ -468,6 +486,70 @@ def run_server():
     
     # Register all tools
     register_tools()
+    
+    # Add download endpoint for HTTP transports
+    if config['transport'] in ['streamable-http', 'sse']:
+        @mcp.custom_route('/download/{filename:path}', methods=['GET'])
+        async def download_file(request):
+            """Download endpoint for Word documents."""
+            try:
+                # Extract filename from request path params
+                filename = request.path_params.get('filename', '')
+                if not filename:
+                    return Response(
+                        content="Filename not provided",
+                        status_code=400,
+                        media_type="text/plain"
+                    )
+                
+                # Security: Only allow downloading from current directory or output folder
+                file_path = Path(filename)
+                
+                # Check if file exists in current directory
+                if not file_path.exists():
+                    # Try output directory
+                    output_path = Path('output') / filename
+                    if output_path.exists():
+                        file_path = output_path
+                    else:
+                        return Response(
+                            content=f"File not found: {filename}",
+                            status_code=404,
+                            media_type="text/plain"
+                        )
+                
+                # Check if it's a valid file type
+                if file_path.suffix.lower() not in ['.docx', '.pdf', '.doc']:
+                    return Response(
+                        content="Only .docx, .pdf, and .doc files can be downloaded",
+                        status_code=403,
+                        media_type="text/plain"
+                    )
+                
+                # Determine media type
+                media_type = 'application/octet-stream'
+                if file_path.suffix.lower() == '.docx':
+                    media_type = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+                elif file_path.suffix.lower() == '.pdf':
+                    media_type = 'application/pdf'
+                elif file_path.suffix.lower() == '.doc':
+                    media_type = 'application/msword'
+                
+                # Return file - convert Path to string
+                return FileResponse(
+                    path=str(file_path.absolute()),
+                    filename=file_path.name,
+                    media_type=media_type
+                )
+            except Exception as e:
+                import traceback
+                error_msg = f"Error downloading file: {str(e)}\n{traceback.format_exc()}"
+                print(error_msg)
+                return Response(
+                    content=f"Error downloading file: {str(e)}",
+                    status_code=500,
+                    media_type="text/plain"
+                )
     
     # Print startup information
     transport_type = config['transport']
