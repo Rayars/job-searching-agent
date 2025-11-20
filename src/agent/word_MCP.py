@@ -52,6 +52,13 @@ async def word_agent_node(state: MessagesState):
     """
     messages = state["messages"]
     
+    # 调试：打印收到的消息数量和类型
+    print(f"\n[Word Agent] 收到 {len(messages)} 条消息:")
+    for i, msg in enumerate(messages[-5:], start=max(0, len(messages)-5)):
+        msg_type = type(msg).__name__
+        content_preview = str(msg.content)[:100] if hasattr(msg, 'content') else "No content"
+        print(f"  [{i}] {msg_type}: {content_preview}...")
+    
     # 初始化模型
     model = ChatXAI(
         xai_api_key=os.getenv("XAI_API_KEY"),
@@ -119,7 +126,7 @@ async def word_agent_node(state: MessagesState):
     return {"messages": [response]}
 
 
-async def tool_node(state: MessagesState):
+async def word_tool_node(state: MessagesState):
     """工具执行节点"""
     from langchain_core.messages import ToolMessage
     
@@ -168,7 +175,7 @@ graph_builder = StateGraph(MessagesState)
 
 # 添加节点
 graph_builder.add_node("word_agent", word_agent_node)
-graph_builder.add_node("tool_node", tool_node)
+graph_builder.add_node("tool_node", word_tool_node)
 
 # 添加边
 graph_builder.add_edge(START, "word_agent")
@@ -179,5 +186,6 @@ graph_builder.add_conditional_edges(
 )
 graph_builder.add_edge("tool_node", "word_agent")
 
-# 编译 graph
+# 编译 graph (checkpointer handled by LangGraph API in deployment)
 graph = graph_builder.compile()
+word_subgraph = graph  # Alias for langgraph.json

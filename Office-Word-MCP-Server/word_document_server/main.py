@@ -38,9 +38,9 @@ def get_transport_config():
     """
     # Default configuration
     config = {
-        'transport': 'stdio',  # Default to stdio for backward compatibility
+        'transport': 'streamable-http',  # Default to stdio for backward compatibility
         'host': '0.0.0.0',
-        'port': 8000,
+        'port': 9000,
         'path': '/mcp',
         'sse_path': '/sse'
     }

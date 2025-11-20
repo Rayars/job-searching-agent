@@ -172,4 +172,3 @@ Working Principles:
 5. Default size unit is points; can use inches or cm
 6. For complex operations, execute step-by-step and provide progress feedback
 7. If user request is unclear, proactively ask for details"""
-

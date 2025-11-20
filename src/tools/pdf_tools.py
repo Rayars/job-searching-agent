@@ -1,5 +1,5 @@
 import base64
-import fitz  # PyMuPDF
+import pymupdf
 import unicodedata
 from langchain_core.tools import tool
 
@@ -22,7 +22,7 @@ def _load_pdf_internal(base64_data: str) -> str:
     Focus only on text understanding (no conversion or generation)."""
     try:
         pdf_bytes = base64.b64decode(base64_data)
-        doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+        doc = pymupdf.Document(stream=pdf_bytes, filetype="pdf")
         parts = []
         for page in doc:
             raw = page.get_text()

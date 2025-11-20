@@ -15,10 +15,23 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # Configure pdfkit with wkhtmltopdf
-wkhtmltopdf_path = os.getenv("WKHTMLTOPDF_PATH", r"C:\Program Files\wkhtmltopdf\bin\wkhtmltopdf.exe")
+# 自动检测系统，使用合适的默认路径
+import platform
+if platform.system() == "Windows":
+    default_wkhtmltopdf = r"C:\Program Files\wkhtmltopdf\bin\wkhtmltopdf.exe"
+else:  # Linux/Mac
+    default_wkhtmltopdf = "/usr/bin/wkhtmltopdf"
+
+wkhtmltopdf_path = os.getenv("WKHTMLTOPDF_PATH", default_wkhtmltopdf)
+
 try:
-    pdfkit_config = pdfkit.configuration(wkhtmltopdf=wkhtmltopdf_path)
-    print(f"[Init] pdfkit configured with: {wkhtmltopdf_path}")
+    # 检查文件是否存在
+    if os.path.exists(wkhtmltopdf_path):
+        pdfkit_config = pdfkit.configuration(wkhtmltopdf=wkhtmltopdf_path)
+        print(f"[Init] pdfkit configured with: {wkhtmltopdf_path}")
+    else:
+        print(f"[Init] wkhtmltopdf not found at {wkhtmltopdf_path}, pdfkit disabled")
+        pdfkit_config = None
 except Exception as e:
     print(f"[Init] Failed to configure pdfkit: {e}")
     pdfkit_config = None
@@ -29,7 +42,6 @@ if str(_src_dir) not in sys.path:
     sys.path.insert(0, str(_src_dir))
 from prompts.cv_analysis_prompt import get_system_message
 from langchain_core.tools import tool
-from langgraph.checkpoint.memory import MemorySaver  # 內存 checkpointer
 from tools.pdf_tools import load_pdf, _load_pdf_internal
 # from utils.pdf_to_docx import pdf_to_docx  # DOCX conversion disabled
 
@@ -240,7 +252,15 @@ class MessagesState(TypedDict):
     llm_calls: int
 
 # 節點：LLM 調用
-def llm_call(state: MessagesState):
+def llm_call_cv_analysis(state: MessagesState):
+    # 调试：打印收到的消息数量和类型
+    messages = state["messages"]
+    print(f"\n[CV Analysis] 收到 {len(messages)} 条消息:")
+    for i, msg in enumerate(messages[-5:], start=max(0, len(messages)-5)):
+        msg_type = type(msg).__name__
+        content_preview = str(msg.content)[:100] if hasattr(msg, 'content') else "No content"
+        print(f"  [{i}] {msg_type}: {content_preview}...")
+    
     # 提取消息內容（包括檔案內容）
     extracted_content = extract_message_content(state["messages"])
     
@@ -296,7 +316,7 @@ def llm_call(state: MessagesState):
     }
 
 # 節點：工具執行
-def tool_node(state: MessagesState):
+def cv_analysis_tool_node(state: MessagesState):
     result = []
     last_message = state["messages"][-1]
     if not hasattr(last_message, 'tool_calls') or not last_message.tool_calls:
@@ -319,12 +339,12 @@ def should_continue(state: MessagesState) -> str:
 
 # 構建圖
 graph = StateGraph(MessagesState)
-graph.add_node("llm_call", llm_call)
-graph.add_node("tool_node", tool_node)
+graph.add_node("llm_call", llm_call_cv_analysis)
+graph.add_node("tool_node", cv_analysis_tool_node)
 graph.add_edge(START, "llm_call")
 graph.add_conditional_edges("llm_call", should_continue, {"tool_node": "tool_node", END: END})
 graph.add_edge("tool_node", "llm_call")
 
-# 編譯（添加 checkpointer 支援持久狀態）
-checkpointer = MemorySaver()  # 內存；生產用 SqliteSaver.from_conn_string("checkpoints.db")
-app = graph.compile(checkpointer=checkpointer)
+# Compile (checkpointer handled by LangGraph API in deployment)
+app = graph.compile()
+CV_analysis_subgraph = app  # Alias for langgraph.json
