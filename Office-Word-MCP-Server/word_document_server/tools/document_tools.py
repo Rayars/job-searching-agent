@@ -13,36 +13,41 @@ from word_document_server.core.styles import ensure_heading_style, ensure_table_
 
 async def create_document(filename: str, title: Optional[str] = None, author: Optional[str] = None) -> str:
     """Create a new Word document with optional metadata.
-    
-    Args:
-        filename: Name of the document to create (with or without .docx extension)
-        title: Optional title for the document metadata
-        author: Optional author for the document metadata
+
+    Original naming restored: we use the requested filename (ensuring .docx).
+    If a file with that name already exists, we append an incremental suffix
+    _1, _2, ... until a free name is found (no timestamp naming).
     """
-    filename = ensure_docx_extension(filename)
-    
-    # Check if file is writeable
-    is_writeable, error_message = check_file_writeable(filename)
+    requested = filename.strip() if filename else "Untitled"
+    requested = ensure_docx_extension(requested)
+
+    # Resolve collision with simple numeric suffix
+    if not os.path.exists(requested):
+        saved = requested
+    else:
+        base_root, ext = os.path.splitext(requested)
+        counter = 1
+        saved = f"{base_root}_{counter}{ext}"
+        while os.path.exists(saved):
+            counter += 1
+            saved = f"{base_root}_{counter}{ext}"
+
+    is_writeable, error_message = check_file_writeable(saved)
     if not is_writeable:
         return f"Cannot create document: {error_message}"
-    
+
     try:
         doc = Document()
-        
-        # Set properties if provided
-        if title:
-            doc.core_properties.title = title
+        derived_title = title or requested
+        doc.core_properties.title = derived_title
         if author:
             doc.core_properties.author = author
-        
-        # Ensure necessary styles exist
+
         ensure_heading_style(doc)
         ensure_table_style(doc)
-        
-        # Save the document
-        doc.save(filename)
-        
-        return f"Document {filename} created successfully"
+
+        doc.save(saved)
+        return f"Document {saved} created successfully"
     except Exception as e:
         return f"Failed to create document: {str(e)}"
 

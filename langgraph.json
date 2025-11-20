@@ -5,7 +5,7 @@
     "jobsdb_agent": "./src/agent/jobsdb_agent.py:jobsdb_subgraph",
     "word_agent": "./src/agent/word_MCP.py:word_subgraph",
     "cv_agent": "./src/agent/cv_analysis.py:CV_analysis_subgraph",
-    "unified_agent": "./src/agent/unified_agent.py:unified_graph"
+    "init_agent": "./src/agent/init_supervisor.py:app"
   },
   "env": "config.env",
   "image_distro": "wolfi"

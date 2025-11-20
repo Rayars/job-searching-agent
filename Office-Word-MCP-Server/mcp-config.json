@@ -1,12 +1,12 @@
 {
   "mcpServers": {
     "word-document-server": {
-      "command": "/home/mingxuan/agent-langchain/Office-Word-MCP-Server/.venv/bin/python",
+      "command": "C:\\Users\\xdyal\\OneDrive\\Desktop\\Source Code\\NLP 20251119\\jobhunting-agent\\Office-Word-MCP-Server\\.venv\\Scripts\\python.exe",
       "args": [
-        "/home/mingxuan/agent-langchain/Office-Word-MCP-Server/word_mcp_server.py"
+        "C:\\Users\\xdyal\\OneDrive\\Desktop\\Source Code\\NLP 20251119\\jobhunting-agent\\Office-Word-MCP-Server\\word_mcp_server.py"
       ],
       "env": {
-        "PYTHONPATH": "/home/mingxuan/agent-langchain/Office-Word-MCP-Server",
+        "PYTHONPATH": "C:\\Users\\xdyal\\OneDrive\\Desktop\\Source Code\\NLP 20251119\\jobhunting-agent\\Office-Word-MCP-Server",
         "MCP_TRANSPORT": "streamable-http",
         "MCP_HOST": "127.0.0.1",
         "MCP_PORT": "9000",
