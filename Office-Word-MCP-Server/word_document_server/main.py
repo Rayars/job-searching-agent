@@ -95,42 +95,45 @@ def register_tools():
     
     # Document tools (create, copy, info, etc.)
     @mcp.tool()
-    def create_document(filename: str, title: str = None, author: str = None):
-        """Create a new Word document with optional metadata."""
-        return document_tools.create_document(filename, title, author)
+    async def create_document(filename: str, title: str = None, author: str = None):
+        """Create a new Word document with optional metadata.
+
+        Async wrapper ensures the underlying coroutine executes properly instead of returning a raw coroutine object.
+        """
+        return await document_tools.create_document(filename, title, author)
     
     @mcp.tool()
-    def copy_document(source_filename: str, destination_filename: str = None):
-        """Create a copy of a Word document."""
-        return document_tools.copy_document(source_filename, destination_filename)
+    async def copy_document(source_filename: str, destination_filename: str = None):
+        """Create a copy of a Word document (async wrapper)."""
+        return await document_tools.copy_document(source_filename, destination_filename)
     
     @mcp.tool()
-    def get_document_info(filename: str):
-        """Get information about a Word document."""
-        return document_tools.get_document_info(filename)
+    async def get_document_info(filename: str):
+        """Get information about a Word document (async wrapper)."""
+        return await document_tools.get_document_info(filename)
     
     @mcp.tool()
-    def get_document_text(filename: str):
-        """Extract all text from a Word document."""
-        return document_tools.get_document_text(filename)
+    async def get_document_text(filename: str):
+        """Extract all text from a Word document (async wrapper)."""
+        return await document_tools.get_document_text(filename)
     
     @mcp.tool()
-    def get_document_outline(filename: str):
-        """Get the structure of a Word document."""
-        return document_tools.get_document_outline(filename)
+    async def get_document_outline(filename: str):
+        """Get the structure of a Word document (async wrapper)."""
+        return await document_tools.get_document_outline(filename)
     
     @mcp.tool()
-    def list_available_documents(directory: str = "."):
-        """List all .docx files in the specified directory."""
-        return document_tools.list_available_documents(directory)
+    async def list_available_documents(directory: str = "."):
+        """List all .docx files in the specified directory (async wrapper)."""
+        return await document_tools.list_available_documents(directory)
     
     @mcp.tool()
-    def get_document_xml(filename: str):
-        """Get the raw XML structure of a Word document."""
-        return document_tools.get_document_xml_tool(filename)
+    async def get_document_xml(filename: str):
+        """Get the raw XML structure of a Word document (async wrapper)."""
+        return await document_tools.get_document_xml_tool(filename)
     
     @mcp.tool()
-    def get_document_download_info(filename: str):
+    async def get_document_download_info(filename: str):
         """Get download information for a Word document.
         
         Returns the absolute file path, file size, and download URL.
@@ -142,27 +145,25 @@ def register_tools():
         Returns:
             JSON string containing file path, size, and download URL
         """
-        return document_tools.get_document_download_info(filename)
+        return await document_tools.get_document_download_info(filename)
     
     @mcp.tool()
-    def insert_header_near_text(filename: str, target_text: str = None, header_title: str = None, position: str = 'after', header_style: str = 'Heading 1', target_paragraph_index: int = None):
-        """Insert a header (with specified style) before or after the target paragraph. Specify by text or paragraph index. Args: filename (str), target_text (str, optional), header_title (str), position ('before' or 'after'), header_style (str, default 'Heading 1'), target_paragraph_index (int, optional)."""
-        return content_tools.insert_header_near_text_tool(filename, target_text, header_title, position, header_style, target_paragraph_index)
+    async def insert_header_near_text(filename: str, target_text: str = None, header_title: str = None, position: str = 'after', header_style: str = 'Heading 1', target_paragraph_index: int = None):
+        """Insert a header (async wrapper)."""
+        return await content_tools.insert_header_near_text_tool(filename, target_text, header_title, position, header_style, target_paragraph_index)
     
     @mcp.tool()
-    def insert_line_or_paragraph_near_text(filename: str, target_text: str = None, line_text: str = None, position: str = 'after', line_style: str = None, target_paragraph_index: int = None):
-        """
-        Insert a new line or paragraph (with specified or matched style) before or after the target paragraph. Specify by text or paragraph index. Args: filename (str), target_text (str, optional), line_text (str), position ('before' or 'after'), line_style (str, optional), target_paragraph_index (int, optional).
-        """
-        return content_tools.insert_line_or_paragraph_near_text_tool(filename, target_text, line_text, position, line_style, target_paragraph_index)
+    async def insert_line_or_paragraph_near_text(filename: str, target_text: str = None, line_text: str = None, position: str = 'after', line_style: str = None, target_paragraph_index: int = None):
+        """Insert a new line or paragraph (async wrapper)."""
+        return await content_tools.insert_line_or_paragraph_near_text_tool(filename, target_text, line_text, position, line_style, target_paragraph_index)
     
     @mcp.tool()
-    def insert_numbered_list_near_text(filename: str, target_text: str = None, list_items: list = None, position: str = 'after', target_paragraph_index: int = None, bullet_type: str = 'bullet'):
-        """Insert a bulleted or numbered list before or after the target paragraph. Specify by text or paragraph index. Args: filename (str), target_text (str, optional), list_items (list of str), position ('before' or 'after'), target_paragraph_index (int, optional), bullet_type ('bullet' for bullets or 'number' for numbered lists, default: 'bullet')."""
-        return content_tools.insert_numbered_list_near_text_tool(filename, target_text, list_items, position, target_paragraph_index, bullet_type)
+    async def insert_numbered_list_near_text(filename: str, target_text: str = None, list_items: list = None, position: str = 'after', target_paragraph_index: int = None, bullet_type: str = 'bullet'):
+        """Insert a bulleted or numbered list (async wrapper)."""
+        return await content_tools.insert_numbered_list_near_text_tool(filename, target_text, list_items, position, target_paragraph_index, bullet_type)
     # Content tools (paragraphs, headings, tables, etc.)
     @mcp.tool()
-    def add_paragraph(filename: str, text: str, style: str = None,
+    async def add_paragraph(filename: str, text: str, style: str = None,
                       font_name: str = None, font_size: int = None,
                       bold: bool = None, italic: bool = None, color: str = None):
         """Add a paragraph to a Word document with optional formatting.
@@ -177,10 +178,10 @@ def register_tools():
             italic: Make text italic
             color: Text color as hex RGB (e.g., '000000')
         """
-        return content_tools.add_paragraph(filename, text, style, font_name, font_size, bold, italic, color)
+        return await content_tools.add_paragraph(filename, text, style, font_name, font_size, bold, italic, color)
     
     @mcp.tool()
-    def add_heading(filename: str, text: str, level: int = 1,
+    async def add_heading(filename: str, text: str, level: int = 1,
                     font_name: str = None, font_size: int = None,
                     bold: bool = None, italic: bool = None, border_bottom: bool = False):
         """Add a heading to a Word document with optional formatting.
@@ -195,7 +196,7 @@ def register_tools():
             italic: Make heading italic
             border_bottom: Add bottom border (for section headers)
         """
-        return content_tools.add_heading(filename, text, level, font_name, font_size, bold, italic, border_bottom)
+        return await content_tools.add_heading(filename, text, level, font_name, font_size, bold, italic, border_bottom)
     
     @mcp.tool()
     def add_picture(filename: str, image_path: str, width: float = None):

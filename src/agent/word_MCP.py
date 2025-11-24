@@ -310,13 +310,25 @@ async def word_tool_node(state: MessagesState):
                                     # Move blocking docx operations to thread to avoid event loop blocking
                                     import asyncio as _asyncio
                                     def _auto_format_sync(path, msgs):
+                                        """Optional automatic CV formatting.
+
+                                        Default: DISABLED unless env WORD_AUTO_FORMAT=1.
+                                        When enabled:
+                                          - Finds the most recent HumanMessage containing at least 2 CV keywords and >200 chars.
+                                          - If 'Content:' appears, trims everything before its first occurrence.
+                                          - Drops obvious imperative instruction lines (starting with create/include/ensure/format/build/write/generate/draft).
+                                          - Simple section detection; falls back to single CV section if none matched.
+                                        """
+                                        if os.getenv("WORD_AUTO_FORMAT", "0") != "1":
+                                            return {"performed": False, "reason": "Auto format disabled"}
                                         from docx import Document as _Doc
+                                        import re as _re
                                         doc_obj = _Doc(path)
-                                        doc_text_join = "\n".join(p.text for p in doc_obj.paragraphs).strip()
-                                        if len(doc_text_join) >= 20:
+                                        existing_text = "\n".join(p.text for p in doc_obj.paragraphs).strip()
+                                        if len(existing_text) >= 20:
                                             return {"performed": False, "reason": "Document not empty"}
-                                        cv_source = None
                                         keywords = ["CV", "Curriculum", "Lingpeng", "Experience", "Education", "Publications", "Research", "Skills"]
+                                        cv_source = None
                                         for m in reversed(msgs):
                                             if isinstance(m, HumanMessage):
                                                 mc = getattr(m, "content", "")
@@ -324,20 +336,30 @@ async def word_tool_node(state: MessagesState):
                                                     cv_source = mc
                                                     break
                                         if not cv_source:
-                                            return {"performed": False, "reason": "No CV source detected in recent messages"}
-                                        lines = [l.strip() for l in cv_source.splitlines() if l.strip()]
+                                            return {"performed": False, "reason": "No CV source detected"}
+                                        if "Content:" in cv_source:
+                                            cv_source = cv_source.split("Content:", 1)[1].strip()
+                                        raw_lines = [l.rstrip() for l in cv_source.splitlines() if l.strip()]
+                                        imperative_prefixes = ("create ", "include ", "ensure ", "format ", "build ", "write ", "generate ", "draft ")
+                                        lines = []
+                                        for l in raw_lines:
+                                            ll = l.lower()
+                                            if any(ll.startswith(p) for p in imperative_prefixes) and len(ll) > 25:
+                                                continue
+                                            lines.append(l)
+                                        if not lines:
+                                            return {"performed": False, "reason": "Filtered lines empty"}
                                         section_patterns = [
                                             r"^contact info$", r"^contact$", r"^education$", r"^experience$", r"^work experience$",
                                             r"^professional experience$", r"^publications$", r"^research interests$", r"^skills$", r"^notes$"
                                         ]
-                                        import re as _re
                                         sections = []
                                         current = {"title": None, "items": []}
                                         def commit():
                                             if current["title"] or current["items"]:
                                                 sections.append(current.copy())
                                         for line in lines:
-                                            is_heading = any(_re.match(p, line.lower()) for p in section_patterns) or (line.isupper() and len(line.split()) <= 99)
+                                            is_heading = any(_re.match(p, line.lower()) for p in section_patterns) or (line.isupper() and len(line.split()) <= 15)
                                             if is_heading:
                                                 commit()
                                                 current = {"title": line.title(), "items": []}

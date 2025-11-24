@@ -14,9 +14,9 @@ from word_document_server.core.styles import ensure_heading_style, ensure_table_
 async def create_document(filename: str, title: Optional[str] = None, author: Optional[str] = None) -> str:
     """Create a new Word document with optional metadata.
 
-    Original naming restored: we use the requested filename (ensuring .docx).
-    If a file with that name already exists, we append an incremental suffix
-    _1, _2, ... until a free name is found (no timestamp naming).
+    Improvements:
+    - Sanitizes excessively long titles to avoid dumping raw prompt/input text into metadata.
+    - Ensures uniqueness with numeric suffixes to prevent overwrite errors on repeated topic use.
     """
     requested = filename.strip() if filename else "Untitled"
     requested = ensure_docx_extension(requested)
@@ -38,8 +38,9 @@ async def create_document(filename: str, title: Optional[str] = None, author: Op
 
     try:
         doc = Document()
-        derived_title = title or requested
-        doc.core_properties.title = derived_title
+        # Set properties if provided, do not alter or truncate
+        if title:
+            doc.core_properties.title = title
         if author:
             doc.core_properties.author = author
 

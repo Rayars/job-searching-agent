@@ -44,7 +44,7 @@ class JobsDBCrawler:
             logger.warning("JobsDB is disabled in config")
         
         self.base_url = self.jobsdb_config.get('base_url', 'https://hk.jobsdb.com/')
-        self.max_jobs = self.config.get('crawler_settings', {}).get('max_jobs_per_site', 20)
+        self.max_jobs = self.config.get('crawler_settings', {}).get('max_jobs_per_site', 10)
     
     def _load_config(self, config_path: str) -> dict:
         """Load configuration file"""

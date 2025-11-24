@@ -162,7 +162,7 @@ job_websites:
 
 crawler_settings:
   timeout: 30
-  max_jobs_per_site: 20
+  max_jobs_per_site: 10
 ```
 
 ### Testing
